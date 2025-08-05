@@ -350,14 +350,14 @@ export function FlashcardGenerator({
         </div>
       )}
 
-      {fc_current && fc_limit && fc_current >= fc_limit && (
+      {fc_current !== undefined && fc_limit !== undefined && fc_current >= fc_limit && (
         <div>
           <div className="my-6 p-3 bg-white border border-black text-black rounded-md">
             <p className="text-center">
               You have reached your limit of flashcards. Please upgrade your plan to generate more.
             </p>
             <Link href="/pricing" className="flex justify-center">
-              <button className="bg-black text-white px-4 py-2 mt-2 rounded-md hover:bg-gray-800 transition-colors duration-200 ease-in-out">
+              <button className="bg-black text-white  px-4 py-2 mt-2 rounded-md hover:bg-gray-800 transition-colors duration-200 ease-in-out">
                 Upgrade
               </button>
             </Link>

@@ -345,7 +345,7 @@ export function QuizGenerator({
         </div>
       )}
 
-      {q_current && q_limit && q_current >= q_limit && (
+      {q_current !== undefined && q_limit !== undefined && q_current >= q_limit && (
         <div>
           <div className="my-6 p-3 bg-white border border-black text-black rounded-md">
             <p className="text-center">
