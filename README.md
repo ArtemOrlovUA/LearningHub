@@ -1,46 +1,64 @@
 # LearningHub
 
-A modern, AI-powered learning platform that transforms study materials into interactive flashcards and quizzes. Built with Next.js 15 and powered by Google's Gemini AI, LearningHub helps students and professionals achieve academic and professional excellence through personalized learning experiences.
+LearningHub turns a text, a PDF or just a topic into flashcards and a quiz. The interface is in Ukrainian and English.
 
-## Overview
+## What it does
 
-LearningHub is dedicated partner in mastering complex topics and reinforcing understanding through intelligent content generation. The platform automatically creates comprehensive flashcards and challenging quizzes from your text inputs or uploaded PDF documents, making learning more engaging and effective.
+- Makes up to 15 flashcards or a quiz of up to 15 questions from pasted text, PDF files or a topic
+- Reads PDF files in the browser: only their text is sent to the server
+- Keeps flashcards and quizzes in the account, where they can be edited, renamed and deleted
+- Writes an answer to a question of your own
+- Counts monthly usage: 120 flashcards and 15 quizzes on the free plan, 500 and 50 on Pro
 
-### Key Features
+Payment for Pro is not connected yet.
 
-- **AI-Powered Content Generation**: Instantly generate flashcards and quizzes from any text or topic using Google's Gemini AI
-- **PDF Text Extraction**: Upload PDF documents and automatically extract text for learning material creation
-- **Smart Flashcard System**: Create context-aware flashcards with comprehensive answers and categorization
-- **Interactive Quizzes**: Generate multiple-choice quizzes with professional-grade questions and explanations
-- **Cross-Platform Access**: Learn seamlessly across desktop, tablet, and mobile devices with responsive design
-- **Personal Learning Library**: Save and organize your generated flashcards and quizzes for future study sessions
-- **User Authentication**: Secure Google OAuth integration
-- **Usage Management**: Built-in limits and subscription tiers to manage AI-powered content generation
+## Stack
 
-## Tech Stack
+Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS 4, Supabase (Google sign-in and database), Google Gemini, PDF.js, Redux Toolkit, Jest.
 
-### Frontend
+## Run it
 
-- **Next.js 15**
-- **React 19**
-- **TypeScript**
-- **Tailwind CSS 4**
-- **Heroicons**
+Node.js 20 or newer is required. Create `.env.local`:
 
-### Backend & Services
+```
+NEXT_PUBLIC_SUPABASE_URL=
+NEXT_PUBLIC_SUPABASE_ANON_KEY=
+API_KEY=
+```
 
-- **Supabase** - For authentication and database management
-- **Google Gemini AI** - For intelligent content generation
-- **PDF.js** - For client-side PDF text extraction and processing
+`API_KEY` is the Gemini API key. Optional variables:
 
-### State Management & Tools
+| Variable               | Purpose                                                                                                        |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `MODEL_NAME`           | Gemini model. The default is in `app/lib/ai.ts`                                                                |
+| `NEXT_PUBLIC_SITE_URL` | Public address, used for link previews and the sitemap. On Vercel the production domain is taken automatically |
 
-- **Redux Toolkit**
-- **React Redux** 
-- **Next.js Server Actions** 
+Then:
 
-### Development & Testing
+```
+npm install
+npm run dev
+```
 
-- **Jest**
-- **ESLint**
-- **TypeScript** 
+In Supabase, turn on Google sign-in and add `<site address>/auth/callback` to the redirect URLs.
+
+## Check it
+
+```
+npm run lint
+npm test
+npm run build
+```
+
+## Where things are
+
+| Path           | Contents                                                |
+| -------------- | ------------------------------------------------------- |
+| `app/_landing` | Landing page                                            |
+| `app/(app)`    | Create, flashcards, quizzes, profile, plans, features   |
+| `app/quiz`     | Taking a quiz                                           |
+| `app/api`      | Flashcard and quiz generation                           |
+| `app/actions`  | Server actions                                          |
+| `app/lib`      | Prompts, reading of Gemini answers, limits, errors, PDF |
+| `app/scenes`   | Canvas scenes: dots, figures, the Earth, stacks         |
+| `app/i18n`     | Texts in both languages                                 |
