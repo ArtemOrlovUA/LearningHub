@@ -7,15 +7,7 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: '*',
       allow: '/',
-      disallow: [
-        '/api/',
-        '/auth/',
-        '/learn',
-        '/my-flashcards',
-        '/my-quizzes',
-        '/quiz/',
-        '/account',
-      ],
+      disallow: ['/api/', '/learn', '/my-flashcards', '/my-quizzes', '/quiz/', '/account'],
     },
     sitemap: site && new URL('/sitemap.xml', site).toString(),
   };

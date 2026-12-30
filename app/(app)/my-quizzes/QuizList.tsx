@@ -23,13 +23,13 @@ interface RenameProps {
 
 function RenameForm({ quiz, onClose, say }: RenameProps) {
   const { t } = useI18n();
-  const [name, setName] = useState(quiz.quiz_name);
+  const [name, setName] = useState(quiz.name);
   const [busy, start] = useTransition();
 
   const save = () =>
     start(async () => {
       try {
-        const result = await renameQuiz({ pack_id: quiz.pack_id, new_name: name });
+        const result = await renameQuiz(quiz.id, name);
         if (!result.ok) return say(t.errors[result.error]);
         onClose();
       } catch {
@@ -50,7 +50,7 @@ function RenameForm({ quiz, onClose, say }: RenameProps) {
         maxLength={MAX_QUIZ_NAME}
         disabled={busy}
         autoComplete="off"
-        aria-label={t.quizzes.renameOf(quiz.quiz_name)}
+        aria-label={t.quizzes.renameOf(quiz.name)}
         onChange={(e) => setName(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Escape') onClose();
@@ -90,13 +90,13 @@ export default function QuizList({ page, quizzes, total }: Props) {
   const [busy, startDeleting] = useTransition();
 
   // the picked quiz can be deleted, then the first one takes its place
-  const current = quizzes?.find((quiz) => quiz.pack_id === picked) ?? quizzes?.[0];
+  const current = quizzes?.find((quiz) => quiz.id === picked) ?? quizzes?.[0];
 
   const remove = () =>
     startDeleting(async () => {
       if (!deleting) return;
       try {
-        const result = await deleteQuiz({ pack_id: deleting.pack_id });
+        const result = await deleteQuiz(deleting.id);
         if (!result.ok) say(t.errors[result.error]);
       } catch {
         say(t.errors.server);
@@ -127,15 +127,15 @@ export default function QuizList({ page, quizzes, total }: Props) {
               {quizzes.map((quiz) => {
                 const on = quiz === current;
                 const look = () => {
-                  if (!editing) setPicked(quiz.pack_id);
+                  if (!editing) setPicked(quiz.id);
                 };
                 return (
                   <li
-                    key={quiz.pack_id}
+                    key={quiz.id}
                     className="min-h-[72px] border-t border-line"
                     onPointerEnter={(e) => e.pointerType !== 'touch' && look()}
                     onFocus={look}>
-                    {editing === quiz.pack_id ? (
+                    {editing === quiz.id ? (
                       <RenameForm quiz={quiz} say={say} onClose={() => setEditing(null)} />
                     ) : (
                       <div className="flex min-h-[71px] items-center gap-1">
@@ -144,24 +144,24 @@ export default function QuizList({ page, quizzes, total }: Props) {
                           aria-pressed={on}
                           onClick={look}
                           className={`min-h-[60px] min-w-0 flex-1 py-2.5 text-left text-[23px] leading-[1.25] tracking-[-0.02em] [overflow-wrap:anywhere] transition-colors ${on ? 'font-normal' : 'text-dim'}`}>
-                          {quiz.quiz_name}
+                          {quiz.name}
                         </button>
                         <span className={`flex ${on ? 'text-soft' : 'text-[#85827c]'}`}>
                           <button
                             type="button"
                             className="icon"
-                            aria-label={t.quizzes.renameOf(quiz.quiz_name)}
+                            aria-label={t.quizzes.renameOf(quiz.name)}
                             title={t.common.rename}
                             onClick={() => {
-                              setPicked(quiz.pack_id);
-                              setEditing(quiz.pack_id);
+                              setPicked(quiz.id);
+                              setEditing(quiz.id);
                             }}>
                             <EditIcon />
                           </button>
                           <button
                             type="button"
                             className="icon"
-                            aria-label={t.quizzes.delOf(quiz.quiz_name)}
+                            aria-label={t.quizzes.delOf(quiz.name)}
                             title={t.common.del}
                             onClick={() => setDeleting(quiz)}>
                             <TrashIcon />
@@ -177,13 +177,13 @@ export default function QuizList({ page, quizzes, total }: Props) {
           </div>
           <section
             {...tilt}
-            aria-label={current.quiz_name}
+            aria-label={current.name}
             className="panel overflow-hidden xl:sticky xl:top-8">
             <div className="h-[330px] md:h-[380px] xl:h-[520px]">
-              <QuizPack name={current.quiz_name} />
+              <QuizPack name={current.name} />
             </div>
             <div className="px-7 pb-7">
-              <Link href={`/quiz/${current.pack_id}`} className="btn btn-main h-[60px]! w-full">
+              <Link href={`/quiz/${current.id}`} className="btn btn-main h-[60px]! w-full">
                 {t.learn.start}
               </Link>
             </div>
@@ -193,7 +193,7 @@ export default function QuizList({ page, quizzes, total }: Props) {
 
       {deleting && (
         <ConfirmDialog
-          title={t.quizzes.delTitle(deleting.quiz_name)}
+          title={t.quizzes.delTitle(deleting.name)}
           text={t.quizzes.delText}
           busy={busy}
           onConfirm={remove}
