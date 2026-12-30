@@ -198,8 +198,10 @@ export const en: Dict = {
     plain: 'Your flashcards and quizzes are waiting for you.',
     google: 'Sign in with Google',
     opening: 'Opening Google…',
+    saving: 'Signing in…',
     note: 'LearningHub stores your profile details, flashcards and quizzes.',
     failed: 'Could not sign you in. Try again',
+    blocked: 'The browser blocked the Google window. Allow pop-ups and try again',
     words:
       'An adult needs at least 7 hours of sleep. Through the night sleep goes in several cycles, and each one lasts about 90 minutes.',
   },

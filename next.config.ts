@@ -2,6 +2,11 @@ import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // firebase-admin loads files of lru-cache that Next does not find by itself, and without them
+  // every page fails on Vercel. `next start` does not show it: it has the whole node_modules.
+  outputFileTracingIncludes: {
+    '/**': ['./node_modules/**/lru-cache/dist/**/*.js', './node_modules/**/lru-cache/package.json'],
+  },
   async headers() {
     return [
       {
