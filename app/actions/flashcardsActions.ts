@@ -2,27 +2,43 @@
 
 import { revalidatePath } from 'next/cache';
 import { generate } from '@/app/lib/ai';
-import { checkId, checkText } from '@/app/lib/check';
-import { AppError, orMissing, toCode, type Result } from '@/app/lib/errors';
-import { cardsOf } from '@/app/lib/firebase-admin';
+import { AppError, toCode, type Result } from '@/app/lib/errors';
 import { PAGE_SIZE, type Usage } from '@/app/lib/plans';
 import { ANSWER_SYSTEM, answerPrompt } from '@/app/lib/prompts';
 import { requireUser } from '@/app/lib/session';
-import { getUsage, spend } from '@/app/lib/usage';
+import { addUsage, getUsage } from '@/app/lib/usage';
 
 const MAX_QUESTION = 2_000;
 const MAX_ANSWER = 10_000;
 
 export interface Flashcard {
-  id: string;
+  id: number;
   question: string;
   answer: string;
 }
 
-export async function deleteFlashcardAction(id: string): Promise<Result> {
+// Server actions are public endpoints: the types above do not protect them, so every argument is checked.
+function checkText(value: unknown, max: number): string {
+  const text = typeof value === 'string' ? value.trim() : '';
+  if (!text || text.length > max) throw new AppError('input');
+  return text;
+}
+
+function checkId(id: unknown) {
+  if (typeof id !== 'number' && typeof id !== 'string') throw new AppError('input');
+  return id;
+}
+
+export async function deleteFlashcardAction(id: number): Promise<Result> {
   try {
-    const { uid } = await requireUser();
-    await orMissing(cardsOf(uid).doc(checkId(id)).delete({ exists: true }));
+    const { supabase, user } = await requireUser();
+    const { error, count } = await supabase
+      .from('flashcards')
+      .delete({ count: 'exact' })
+      .eq('id', checkId(id))
+      .eq('user_id', user.id);
+    if (error) throw error;
+    if (count === 0) throw new AppError('missing');
     revalidatePath('/my-flashcards');
     return { ok: true };
   } catch (error) {
@@ -31,17 +47,22 @@ export async function deleteFlashcardAction(id: string): Promise<Result> {
 }
 
 export async function updateFlashcardAction(
-  id: string,
+  id: number,
   question: string,
   answer: string,
 ): Promise<Result> {
   try {
-    const { uid } = await requireUser();
-    const card = {
-      question: checkText(question, MAX_QUESTION),
-      answer: checkText(answer, MAX_ANSWER),
-    };
-    await orMissing(cardsOf(uid).doc(checkId(id)).update(card));
+    const { supabase, user } = await requireUser();
+    const { error, count } = await supabase
+      .from('flashcards')
+      .update(
+        { question: checkText(question, MAX_QUESTION), answer: checkText(answer, MAX_ANSWER) },
+        { count: 'exact' },
+      )
+      .eq('id', checkId(id))
+      .eq('user_id', user.id);
+    if (error) throw error;
+    if (count === 0) throw new AppError('missing');
     revalidatePath('/my-flashcards');
     return { ok: true };
   } catch (error) {
@@ -54,12 +75,12 @@ export async function generateFlashcardAnswerAction(
   question: string,
 ): Promise<Result<{ answer: string; usage: Usage }>> {
   try {
-    const { uid } = await requireUser();
+    const { supabase, user } = await requireUser();
     const asked = checkText(question, MAX_QUESTION);
-    const { fc_limit, fc_current } = await getUsage(uid);
+    const { fc_limit, fc_current } = await getUsage(supabase, user.id);
     if (fc_current >= fc_limit) throw new AppError('limit');
     const answer = await generate({ system: ANSWER_SYSTEM, prompt: answerPrompt(asked) });
-    const usage = await spend(uid, { cards: 1 });
+    const usage = await addUsage(supabase, user.id, 'fc_current', 1);
     return { ok: true, answer: answer.replace(/\s+/g, ' '), usage };
   } catch (error) {
     return { ok: false, error: toCode('generateFlashcardAnswer', error) };
@@ -70,22 +91,22 @@ export async function getPaginatedFlashcards(
   page: number,
 ): Promise<Result<{ cards: Flashcard[]; total: number }>> {
   try {
-    const { uid } = await requireUser();
+    const { supabase, user } = await requireUser();
     const [list, count] = await Promise.all([
-      cardsOf(uid)
-        .orderBy('created_at', 'desc')
-        .offset((page - 1) * PAGE_SIZE)
-        .limit(PAGE_SIZE)
-        .select('question', 'answer')
-        .get(),
-      cardsOf(uid).count().get(),
+      supabase.rpc('get_paginated_flashcards', {
+        user_id_param: user.id,
+        limit_param: PAGE_SIZE,
+        offset_param: (page - 1) * PAGE_SIZE,
+      }),
+      supabase.rpc('get_flashcards_count', { user_id_param: user.id }),
     ]);
-    const cards = list.docs.map((doc) => ({
-      id: doc.id,
-      question: doc.get('question') as string,
-      answer: doc.get('answer') as string,
+    if (list.error || count.error) throw list.error ?? count.error;
+    const cards = ((list.data ?? []) as Flashcard[]).map(({ id, question, answer }) => ({
+      id,
+      question,
+      answer,
     }));
-    return { ok: true, cards, total: count.data().count };
+    return { ok: true, cards, total: Number(count.data ?? 0) };
   } catch (error) {
     return { ok: false, error: toCode('getPaginatedFlashcards', error) };
   }

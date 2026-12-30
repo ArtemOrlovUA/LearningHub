@@ -1,32 +1,48 @@
-import type { Transaction } from 'firebase-admin/firestore';
-import { AppError } from './errors';
-import { userRef } from './firebase-admin';
-import { monthOf, toUsage, type Usage } from './plans';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Usage } from './plans';
 
-export async function getUsage(uid: string): Promise<Usage> {
-  return toUsage((await userRef(uid).get()).data());
+const FIELDS = 'fc_limit, fc_current, q_limit, q_current';
+
+/** Reads the limits of a user. A new user has no row yet, so it is created with the defaults of the table. */
+export async function getUsage(supabase: SupabaseClient, userId: string): Promise<Usage> {
+  const read = () =>
+    supabase.from('user_limits').select(FIELDS).eq('user_id', userId).maybeSingle<Usage>();
+
+  const { data, error } = await read();
+  if (error) throw error;
+  if (data) return data;
+
+  // 23505: another request has just created the same row
+  const { error: insertError } = await supabase.from('user_limits').insert({ user_id: userId });
+  if (insertError && insertError.code !== '23505') throw insertError;
+
+  const created = await read();
+  if (created.error || !created.data)
+    throw created.error ?? new Error('user_limits row is missing');
+  return created.data;
 }
 
 /**
- * Counts what was generated and saves it in one step: either both happen or neither.
- * The limit is checked again here, because another generation could finish in the meantime.
+ * Adds to a counter only if nobody changed it since it was read, and reads again if somebody did.
+ * A plain "read, add, write" loses one of two generations that finish together.
  */
-export function spend(
-  uid: string,
-  amount: { cards?: number; quizzes?: number },
-  save?: (tx: Transaction) => void,
+export async function addUsage(
+  supabase: SupabaseClient,
+  userId: string,
+  field: 'fc_current' | 'q_current',
+  amount: number,
 ): Promise<Usage> {
-  const ref = userRef(uid);
-  return ref.firestore.runTransaction(async (tx) => {
-    const month = monthOf(new Date());
-    const usage = toUsage((await tx.get(ref)).data(), month);
-    usage.fc_current += amount.cards ?? 0;
-    usage.q_current += amount.quizzes ?? 0;
-    if (usage.fc_current > usage.fc_limit || usage.q_current > usage.q_limit) {
-      throw new AppError('limit');
-    }
-    tx.set(ref, { month, cards: usage.fc_current, quizzes: usage.q_current }, { merge: true });
-    save?.(tx);
-    return usage;
-  });
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const usage = await getUsage(supabase, userId);
+    const { data, error } = await supabase
+      .from('user_limits')
+      .update({ [field]: usage[field] + amount })
+      .eq('user_id', userId)
+      .eq(field, usage[field])
+      .select(FIELDS)
+      .maybeSingle<Usage>();
+    if (error) throw error;
+    if (data) return data;
+  }
+  throw new Error(`Could not update ${field}`);
 }

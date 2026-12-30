@@ -45,10 +45,3 @@ export function toCode(where: string, error: unknown): ErrorCode {
   console.error(`[${where}]`, error);
   return 'server';
 }
-
-/** Changing or deleting a document that is not there. 5 is NOT_FOUND in Firestore. */
-export function orMissing<T>(write: Promise<T>): Promise<T> {
-  return write.catch((error) => {
-    throw error?.code === 5 ? new AppError('missing') : error;
-  });
-}

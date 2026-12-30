@@ -37,7 +37,7 @@ interface Pdf {
 interface Quiz {
   name: string;
   count: number;
-  id: string;
+  packId: string;
 }
 
 const SEPARATOR = '\n\n';
@@ -308,7 +308,7 @@ export default function Generator() {
                 <h1 className="title">{t.learn.quizReady}</h1>
                 <p className="mt-5 mb-8 text-[19px] text-soft">{t.learn.quizText(quiz.count)}</p>
                 <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-                  <Link href={`/quiz/${quiz.id}`} className="btn btn-main">
+                  <Link href={`/quiz/${quiz.packId}`} className="btn btn-main">
                     {t.learn.start}
                   </Link>
                   <Link href="/my-quizzes" className="link flex min-h-11 items-center">

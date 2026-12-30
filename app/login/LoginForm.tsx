@@ -1,15 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { signInAction } from '@/app/actions/authActions';
 import LangSwitch from '@/app/_components/LangSwitch';
 import { useI18n } from '@/app/i18n/provider';
 import { DRAFT_KEY } from '@/app/lib/draft';
-import { clientAuth, googleIdToken } from '@/app/lib/firebase-client';
 import { hole, type Hole } from '@/app/scenes/hole';
 import { addScene, isStill } from '@/app/scenes/ticker';
+import supabase from '@/app/utils/client';
 
 const GoogleLogo = () => (
   <svg width="22" height="22" viewBox="0 0 48 48" aria-hidden="true">
@@ -32,12 +30,11 @@ const GoogleLogo = () => (
   </svg>
 );
 
-export default function LoginForm({ next }: { next: string }) {
+export default function LoginForm({ next, failed }: { next: string; failed: boolean }) {
   const { t } = useI18n();
-  const router = useRouter();
   const [draft, setDraft] = useState('');
-  const [step, setStep] = useState<'ready' | 'google' | 'saving'>('ready');
-  const [error, setError] = useState<'failed' | 'blocked' | null>(null);
+  const [opening, setOpening] = useState(false);
+  const [error, setError] = useState(failed);
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const scene = useRef<Hole>(null);
@@ -48,11 +45,10 @@ export default function LoginForm({ next }: { next: string }) {
     } catch {
       // storage can be turned off
     }
-    try {
-      clientAuth();
-    } catch (reason) {
-      console.error('Firebase did not start', reason);
-    }
+    // the person came back from Google with the Back button
+    const back = () => setOpening(false);
+    addEventListener('pageshow', back);
+    return () => removeEventListener('pageshow', back);
   }, []);
 
   useEffect(() => {
@@ -84,25 +80,19 @@ export default function LoginForm({ next }: { next: string }) {
   }, [draft, t]);
 
   const signIn = async () => {
-    setStep('google');
-    setError(null);
-    try {
-      const token = await googleIdToken();
-      setStep('saving');
-      const result = await signInAction(token);
-      // the button stays busy while the next page opens
-      if (result.ok) return router.replace(next);
-      setError('failed');
-    } catch (reason) {
-      const code = (reason as { code?: string }).code;
-      // the button was pressed again: the new window has taken over
-      if (code === 'auth/cancelled-popup-request') return;
-      if (code !== 'auth/popup-closed-by-user') {
-        console.error('Sign in failed', reason);
-        setError(code === 'auth/popup-blocked' ? 'blocked' : 'failed');
-      }
+    setOpening(true);
+    setError(false);
+    const { error: reason } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: `${location.origin}/auth/callback?next=${encodeURIComponent(next)}`,
+      },
+    });
+    if (reason) {
+      console.error('Sign in failed', reason.message);
+      setError(true);
+      setOpening(false);
     }
-    setStep('ready');
   };
 
   return (
@@ -122,18 +112,18 @@ export default function LoginForm({ next }: { next: string }) {
         <div className="mt-7 flex flex-col gap-2 min-[860px]:mt-11 min-[860px]:w-[340px]">
           <button
             type="button"
-            disabled={step === 'saving'}
+            disabled={opening}
             onClick={signIn}
             className="paper flex h-16 items-center justify-center gap-3.5 rounded-xl! text-[18px] font-medium transition-[filter] not-disabled:hover:brightness-106 disabled:opacity-80">
             <GoogleLogo />
-            {t.login[step === 'ready' ? 'google' : step === 'google' ? 'opening' : 'saving']}
+            {opening ? t.login.opening : t.login.google}
           </button>
           <Link href="/" className="btn font-normal text-soft hover:bg-raised">
             {t.common.home}
           </Link>
         </div>
         <p role="alert" className="mt-2 min-h-6 text-amber">
-          {error && t.login[error]}
+          {error && t.login.failed}
         </p>
       </main>
       <p className="relative px-5 pb-6 text-[14px] text-dim min-[860px]:px-14 min-[860px]:pb-9">

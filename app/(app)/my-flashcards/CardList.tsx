@@ -126,9 +126,9 @@ interface Props {
 export default function CardList({ page, cards, total }: Props) {
   const { t } = useI18n();
   const [toast, say] = useToast();
-  const [open, setOpen] = useState<Record<string, boolean>>({});
-  const [editing, setEditing] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState<string | null>(null);
+  const [open, setOpen] = useState<Record<number, boolean>>({});
+  const [editing, setEditing] = useState<number | null>(null);
+  const [deleting, setDeleting] = useState<number | null>(null);
   const [busy, startDeleting] = useTransition();
 
   const remove = () =>

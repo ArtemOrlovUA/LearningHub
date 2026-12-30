@@ -1,6 +1,9 @@
 import { AppError } from './errors';
 import { MAX_QUIZ_NAME, QUIZ_SIZE } from './plans';
 
+/** Separates the parts of a quiz question in the `quizzes.question` column. */
+export const SEP = '|||||';
+const LETTERS = 'ABCD';
 /** A quiz with fewer usable questions than this is not worth one of 15 monthly quizzes. */
 const MIN_QUESTIONS = 5;
 
@@ -16,8 +19,15 @@ export interface Question {
   correct: number;
 }
 
+export interface QuizRow {
+  question: string;
+  answer: string;
+}
+
 const clean = (value: unknown) =>
-  typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
+  typeof value === 'string' ? value.replaceAll(SEP, ' ').replace(/\s+/g, ' ').trim() : '';
+
+const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 /** "B) Paris" → "Paris". Latin and Cyrillic letters, both ")" and ".". */
 const dropLetter = (option: string) => option.replace(/^[A-DА-Гa-dа-г][).]\s+/, '');
@@ -89,4 +99,25 @@ export function shuffle({ question, options, correct }: Question, random = Math.
     [order[i], order[j]] = [order[j], order[i]];
   }
   return { question, options: order.map((i) => options[i]), correct: order.indexOf(correct) };
+}
+
+export function questionToRow({ question, options, correct }: Question): QuizRow {
+  const lettered = options.map((option, i) => `${LETTERS[i]}) ${option}`);
+  return { question: [question, ...lettered].join(SEP), answer: lettered[correct] };
+}
+
+/** Rows saved earlier can have stray spaces, or an answer given only as a letter. Unusable rows give null. */
+export function rowToQuestion(row: QuizRow): Question | null {
+  const [question, ...options] = row.question.split(SEP).map((part) => part.trim());
+  if (!question || options.length < 4) return null;
+  const four = options.slice(0, 4);
+  const answer = row.answer.trim();
+  let correct = four.findIndex((option) => same(option, answer));
+  if (correct < 0)
+    correct = four.findIndex((option) => same(dropLetter(option), dropLetter(answer)));
+  if (correct < 0)
+    correct = LETTERS.indexOf(answer.match(/^([A-D])[).]?$/i)?.[1].toUpperCase() ?? '?');
+  if (correct < 0) return null;
+  const lettered = four.every((option) => dropLetter(option) !== option);
+  return { question, options: lettered ? four.map(dropLetter) : four, correct };
 }

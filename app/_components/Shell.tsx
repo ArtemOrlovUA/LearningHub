@@ -5,7 +5,6 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useI18n } from '@/app/i18n/provider';
 import { useAccount } from './account';
-import { signOutAction } from '@/app/actions/authActions';
 import LangSwitch from './LangSwitch';
 import css from './Shell.module.css';
 
@@ -102,7 +101,7 @@ export default function Shell({ children }: { children: ReactNode }) {
             )}
             <LangSwitch />
             {user ? (
-              <form action={signOutAction}>
+              <form action="/auth/signout" method="post">
                 <button
                   type="submit"
                   className="min-h-11 text-[#a09d97] transition-colors hover:text-text">

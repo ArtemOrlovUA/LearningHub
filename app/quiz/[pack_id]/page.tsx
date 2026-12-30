@@ -2,28 +2,28 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { cache } from 'react';
-import { getQuiz as loadQuiz } from '@/app/actions/quizActions';
+import { getQuizByPackId } from '@/app/actions/quizActions';
 import Notice from '@/app/_components/Notice';
 import RefreshButton from '@/app/_components/RefreshButton';
 import { getDict } from '@/app/i18n/server';
 import StoreProvider from '@/app/utils/StoreProvider';
 import QuizPlayer from './QuizPlayer';
 
-type Props = { params: Promise<{ id: string }> };
+type Props = { params: Promise<{ pack_id: string }> };
 
-const getQuiz = cache(loadQuiz);
+const getQuiz = cache(getQuizByPackId);
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const quiz = await getQuiz((await params).id);
+  const quiz = await getQuiz((await params).pack_id);
   return { title: quiz.ok ? quiz.name : (await getDict()).learn.quiz, robots: { index: false } };
 }
 
 export default async function QuizPage({ params }: Props) {
-  const { id } = await params;
-  const quiz = await getQuiz(id);
+  const { pack_id } = await params;
+  const quiz = await getQuiz(pack_id);
 
   if (!quiz.ok) {
-    if (quiz.error === 'auth') redirect(`/login?next=/quiz/${encodeURIComponent(id)}`);
+    if (quiz.error === 'auth') redirect(`/login?next=/quiz/${encodeURIComponent(pack_id)}`);
     const t = await getDict();
     const gone = quiz.error === 'missing' || quiz.error === 'input';
     return (

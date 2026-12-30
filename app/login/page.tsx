@@ -1,7 +1,5 @@
 import type { Metadata } from 'next';
-import { redirect } from 'next/navigation';
 import { getDict } from '@/app/i18n/server';
-import { getUser } from '@/app/lib/session';
 import { safePath } from '@/app/lib/safe-path';
 import LoginForm from './LoginForm';
 
@@ -12,10 +10,8 @@ export const generateMetadata = async (): Promise<Metadata> => ({
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string | string[] }>;
+  searchParams: Promise<{ next?: string | string[]; error?: string }>;
 }) {
-  const { next } = await searchParams;
-  const path = safePath(typeof next === 'string' ? next : null);
-  if (await getUser()) redirect(path);
-  return <LoginForm next={path} />;
+  const { next, error } = await searchParams;
+  return <LoginForm next={safePath(typeof next === 'string' ? next : null)} failed={!!error} />;
 }
