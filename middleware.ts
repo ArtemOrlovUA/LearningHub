@@ -1,131 +1,56 @@
-import { createServerClient, type CookieOptions } from '@supabase/ssr';
-import { type NextRequest, NextResponse } from 'next/server';
+import { createServerClient } from '@supabase/ssr';
+import { NextResponse, type NextRequest } from 'next/server';
+
+const PRIVATE = ['/learn', '/my-flashcards', '/my-quizzes', '/quiz', '/account'];
+
+const inside = (pathname: string, root: string) =>
+  pathname === root || pathname.startsWith(`${root}/`);
 
 export async function middleware(request: NextRequest) {
-  let response = NextResponse.next({
-    request: {
-      headers: request.headers,
-    },
-  });
+  let response = NextResponse.next({ request });
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
       cookies: {
-        get(name: string) {
-          return request.cookies.get(name)?.value;
-        },
-        set(name: string, value: string, options: CookieOptions) {
-          request.cookies.set({
-            name,
-            value,
-            ...options,
-          });
-          response = NextResponse.next({
-            request: {
-              headers: request.headers,
-            },
-          });
-          response.cookies.set({
-            name,
-            value,
-            ...options,
-          });
-        },
-        remove(name: string, options: CookieOptions) {
-          request.cookies.set({
-            name,
-            value: '',
-            ...options,
-          });
-          response = NextResponse.next({
-            request: {
-              headers: request.headers,
-            },
-          });
-          response.cookies.set({
-            name,
-            value: '',
-            ...options,
-          });
+        getAll: () => request.cookies.getAll(),
+        setAll(cookiesToSet) {
+          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
+          response = NextResponse.next({ request });
+          cookiesToSet.forEach(({ name, value, options }) =>
+            response.cookies.set(name, value, options),
+          );
         },
       },
     },
   );
 
+  // refreshes an expired session as well, so it has to run before any check
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const { pathname } = request.nextUrl;
+  const { pathname, search } = request.nextUrl;
 
-  if (user && pathname.startsWith('/learn')) {
-    try {
-      const { error: fetchLimitsError } = await supabase
-        .from('user_limits')
-        .select('user_id')
-        .eq('user_id', user.id)
-        .single();
+  // a redirect has to carry the refreshed cookies, otherwise the person is signed out
+  const redirect = (path: string, next?: string) => {
+    const url = new URL(path, request.url);
+    if (next) url.searchParams.set('next', next);
+    const target = NextResponse.redirect(url);
+    response.cookies.getAll().forEach((cookie) => target.cookies.set(cookie));
+    return target;
+  };
 
-      if (fetchLimitsError && fetchLimitsError.code === 'PGRST116') {
-        console.log(`No user_limits found for user, creating one.`);
-        const { error: insertLimitsError } = await supabase
-          .from('user_limits')
-          .insert({ user_id: user.id });
-
-        if (insertLimitsError) {
-          console.error(
-            'Middleware: Error creating user_limits record:',
-            insertLimitsError.message,
-          );
-        }
-      } else if (fetchLimitsError) {
-        console.error('Middleware: Error fetching user_limits:', fetchLimitsError.message);
-      }
-    } catch (e: unknown) {
-      if (e instanceof Error) {
-        console.error(
-          'Middleware: Unexpected error in ensureUserLimits logic (on /learn):',
-          e.message,
-        );
-      } else {
-        console.error(
-          'Middleware: Unexpected error in ensureUserLimits logic (on /learn):',
-          String(e),
-        );
-      }
-    }
+  if (!user && PRIVATE.some((root) => inside(pathname, root))) {
+    return redirect('/login', pathname + search);
   }
-
-  if (!user && pathname.startsWith('/learn')) {
-    const url = request.nextUrl.clone();
-    url.pathname = '/login';
-    return NextResponse.redirect(url);
-  }
-
-  if (!user && pathname.startsWith('/my-flashcards')) {
-    const url = request.nextUrl.clone();
-    url.pathname = '/login';
-    return NextResponse.redirect(url);
-  }
-
-  if (!user && pathname.startsWith('/account')) {
-    const url = request.nextUrl.clone();
-    url.pathname = '/login';
-    return NextResponse.redirect(url);
-  }
-
-  if (user && pathname.startsWith('/login')) {
-    const url = request.nextUrl.clone();
-    url.pathname = '/learn';
-    return NextResponse.redirect(url);
-  }
+  if (user && inside(pathname, '/login')) return redirect('/learn');
 
   return response;
 }
 
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|api|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*?)',
+    '/((?!_next/static|_next/image|api|.*\\.(?:ico|svg|png|jpg|jpeg|gif|webp|woff2|mjs|js|txt|xml|webmanifest)$).*)',
   ],
 };

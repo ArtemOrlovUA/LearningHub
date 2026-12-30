@@ -1,0 +1,406 @@
+.wrap {
+  width: 100%;
+  max-width: 1328px;
+  margin: 0 auto;
+  padding-right: 56px;
+  padding-left: 56px;
+}
+
+.heading {
+  font-size: clamp(34px, 4.6vw, 66px);
+  line-height: 1.06;
+  font-weight: 400;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+.scene {
+  position: relative;
+  overflow: hidden;
+}
+
+/* first screen */
+
+.hero {
+  position: relative;
+  min-height: 900px;
+  overflow: hidden;
+  cursor: crosshair;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.pitch {
+  width: min(720px, 100%);
+  margin-top: 88px;
+  cursor: default;
+}
+
+.pitch h1 {
+  font-size: clamp(40px, 5.6vw, 80px);
+  line-height: 1.02;
+  font-weight: 400;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.found {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: min(336px, calc(100% - 32px));
+  padding: 20px 22px 22px;
+  border-radius: 14px;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.5);
+  pointer-events: none;
+  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* the answer that is not open yet */
+.hidden {
+  display: block;
+  height: 18px;
+  margin-top: 14px;
+  background-image: radial-gradient(circle, rgb(255 176 102 / 0.5) 28%, transparent 34%);
+  background-size: 6px 6px;
+}
+
+/* the Earth */
+
+.sky {
+  margin-top: 150px;
+  background: linear-gradient(#111112, #0b1122 20%, #0a1020 70%, #0c1120 86%, #111112);
+  color: #edf2ff;
+  touch-action: pan-y;
+}
+
+.orbit {
+  position: relative;
+  height: 850px;
+}
+
+.topic {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: min(510px, 36vw);
+  transform: translateY(-50%);
+}
+
+.topic h2 {
+  width: max-content;
+  max-width: min(620px, calc(100vw - 40px));
+}
+
+.ask {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 36px;
+  padding: 8px 8px 8px 24px;
+  border-radius: 20px;
+  background: #1b2747;
+  pointer-events: auto;
+  transition: box-shadow 0.16s;
+}
+
+.ask:focus-within {
+  box-shadow: 0 0 0 2px var(--color-amber);
+}
+
+.ask input {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 56px;
+  background: transparent;
+  font-size: 21px;
+  outline: 0;
+}
+
+.ask input::placeholder {
+  color: #a9b6d3;
+  opacity: 1;
+}
+
+.globe {
+  position: absolute;
+  top: 50%;
+  right: -36px;
+  width: min(800px, 56vw);
+  aspect-ratio: 1;
+  margin-top: calc(min(800px, 56vw) / -2);
+}
+
+.set {
+  position: absolute;
+  inset: 0;
+}
+
+.fly {
+  position: absolute;
+  top: 0;
+  left: calc(100% - 304px);
+  width: 304px;
+  height: 236px;
+  opacity: 0;
+  perspective: 1200px;
+  transform: translate(var(--fx, 0), var(--fy, 0)) scale(0.03);
+  transition:
+    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.25s;
+}
+
+.fly:nth-child(2) {
+  top: 614px;
+}
+
+.fly:nth-child(3) {
+  top: 650px;
+  left: min(490px, 38%);
+}
+
+.fly.out {
+  opacity: 1;
+  transform: none;
+  transition:
+    transform 0.95s cubic-bezier(0.22, 1, 0.36, 1) var(--wait),
+    opacity 0.25s var(--wait);
+}
+
+.flip {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  text-align: left;
+  transition: transform 0.8s cubic-bezier(0.3, 0.9, 0.25, 1);
+}
+
+.leaf {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 20px 22px;
+  border-radius: 18px;
+  background: #1b2747;
+  color: #edf2ff;
+  box-shadow: 0 24px 56px rgb(0 0 0 / 0.45);
+  backface-visibility: hidden;
+}
+
+.answer {
+  justify-content: flex-start;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  transform: rotateY(180deg);
+}
+
+/* cards to rewrite */
+
+.clay {
+  background: linear-gradient(#111112, #2a170f 20%, #33190e 60%, #24140e 84%, #111112);
+  color: #fbefe6;
+}
+
+.stage {
+  position: relative;
+  height: 540px;
+  margin-top: 56px;
+  perspective: 1500px;
+  perspective-origin: 40% 40%;
+}
+
+.slab {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: min(560px, 88%);
+  height: 340px;
+  text-align: left;
+  pointer-events: auto;
+  transition: transform 0.9s cubic-bezier(0.3, 0.9, 0.25, 1);
+}
+
+.side {
+  position: absolute;
+  inset: 0;
+  padding: 28px 32px;
+  border-radius: 20px;
+  font-weight: 400;
+  box-shadow: 0 30px 60px rgb(0 0 0 / 0.35);
+  backface-visibility: hidden;
+}
+
+.slab:hover .side {
+  filter: brightness(1.05);
+}
+
+.reverse {
+  transform: rotateY(180deg);
+}
+
+/* plans */
+
+.moss {
+  background: linear-gradient(#111112, #0e1c16 20%, #12261d 66%, #0e1c16 86%, #111112);
+  color: #eff5ef;
+}
+
+/* sheets fall from above, so the upper edge must not cut them */
+.piles {
+  mask-image: linear-gradient(transparent, #000 48px);
+}
+
+.green {
+  background: #20382c;
+}
+
+.green:hover {
+  background: #2c4b3b;
+}
+
+/* questions */
+
+.drum {
+  position: relative;
+  height: 500px;
+  perspective: 1300px;
+  mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent);
+}
+
+.drum > div {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: 0;
+  transition: transform 0.8s cubic-bezier(0.25, 1, 0.35, 1);
+}
+
+.drum button {
+  position: absolute;
+  top: -54px;
+  left: 0;
+  width: 100%;
+  height: 108px;
+  padding: 0 32px;
+  border-radius: 6px;
+  font-size: clamp(20px, 2.35vw, 34px);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  text-align: left;
+  backface-visibility: hidden;
+  transition:
+    background-color 0.5s,
+    color 0.5s;
+}
+
+.end {
+  margin-top: 110px;
+  background: linear-gradient(#111112, #0c0b0a 18%);
+}
+
+@media (max-width: 1180px) {
+  .orbit {
+    height: auto;
+  }
+
+  .topic {
+    position: static;
+    width: auto;
+    max-width: 620px;
+    transform: none;
+  }
+
+  .globe {
+    position: relative;
+    top: 0;
+    right: auto;
+    left: 50%;
+    width: 700px;
+    margin: 24px 0 0 -350px;
+  }
+
+  .set {
+    position: relative;
+    display: flex;
+    gap: 14px;
+    margin-top: -120px;
+  }
+
+  .fly:nth-child(n) {
+    position: relative;
+    top: 0;
+    left: 0;
+    flex: 1 1 0;
+    width: auto;
+    height: 340px;
+  }
+}
+
+@media (max-width: 760px) {
+  .wrap {
+    padding-right: 20px;
+    padding-left: 20px;
+  }
+
+  .hero {
+    min-height: 1060px;
+  }
+
+  .pitch {
+    margin-top: 36px;
+  }
+
+  .ask {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 8px;
+  }
+
+  .ask input {
+    flex: none;
+    padding: 0 14px;
+  }
+
+  .globe {
+    width: 392px;
+    margin: 16px 0 0 -196px;
+  }
+
+  .set {
+    flex-direction: column;
+    gap: 10px;
+    margin-top: -64px;
+  }
+
+  .fly:nth-child(n) {
+    flex: none;
+    height: 222px;
+  }
+
+  .stage {
+    height: 440px;
+    margin-top: 36px;
+  }
+
+  .slab {
+    height: 300px;
+  }
+
+  .side {
+    padding: 22px 24px;
+  }
+
+  .drum {
+    height: 420px;
+  }
+
+  .drum button {
+    padding: 0 20px;
+  }
+}

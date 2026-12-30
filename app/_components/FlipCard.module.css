@@ -1,0 +1,54 @@
+.card {
+  position: relative;
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  transition: transform 0.6s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+
+.turned {
+  transform: rotateY(180deg);
+}
+
+.face {
+  display: flex;
+  grid-area: 1 / 1;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 28px;
+  min-width: 0;
+  padding: 28px 28px 20px;
+  backface-visibility: hidden;
+  transition: visibility 0s 0.3s;
+}
+
+.back {
+  transform: rotateY(180deg);
+}
+
+.away {
+  visibility: hidden;
+}
+
+/* the whole card is the button, the words are its label */
+.cover {
+  min-height: 44px;
+  margin-right: auto;
+  font-size: 15px;
+}
+
+.cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 20px;
+}
+
+.cover:focus-visible {
+  outline: 0;
+}
+
+.cover:focus-visible::after {
+  outline: 2px solid var(--color-amber);
+  outline-offset: 3px;
+}

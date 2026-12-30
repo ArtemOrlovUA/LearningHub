@@ -1,33 +1,40 @@
-import type { Metadata } from 'next';
-import { Sora } from 'next/font/google';
+import type { Metadata, Viewport } from 'next';
+import { Geologica } from 'next/font/google';
+import { getLang, getDict } from './i18n/server';
+import { I18nProvider } from './i18n/provider';
+import { siteUrl } from './lib/site';
 import './globals.css';
-import Header from './_components/Header';
 
-const sora = Sora({
-  subsets: ['latin'],
-  variable: '--font-sora',
+const geologica = Geologica({
+  subsets: ['latin', 'cyrillic'],
+  variable: '--font-geologica',
   display: 'swap',
 });
 
-export const metadata: Metadata = {
-  title: {
-    default: 'LearningHub',
-    template: 'LearningHub - %s',
-  },
-  description: 'Your ultimate destination for learning.',
-  icons: [{ url: '/logo-main.png', type: 'image/png' }],
-};
+export const viewport: Viewport = { themeColor: '#111112', colorScheme: 'dark' };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export async function generateMetadata(): Promise<Metadata> {
+  const { meta } = await getDict();
+  return {
+    metadataBase: siteUrl(),
+    title: { default: meta.title, template: '%s | LearningHub' },
+    description: meta.description,
+    openGraph: {
+      type: 'website',
+      siteName: 'LearningHub',
+      title: meta.title,
+      description: meta.description,
+    },
+    twitter: { card: 'summary_large_image' },
+  };
+}
+
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const lang = await getLang();
   return (
-    <html lang="en">
-      <body className={`${sora.variable} antialiased bg-black flex flex-col h-[100dvh]`}>
-        <Header />
-        <main className="flex-1 overflow-y-auto">{children}</main>
+    <html lang={lang} className={geologica.variable} data-scroll-behavior="smooth">
+      <body>
+        <I18nProvider initial={lang}>{children}</I18nProvider>
       </body>
     </html>
   );

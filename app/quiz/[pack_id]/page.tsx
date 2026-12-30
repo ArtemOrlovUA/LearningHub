@@ -1,48 +1,48 @@
-import { getQuizByPackId } from '@/app/actions/quizActions';
 import type { Metadata } from 'next';
-import Quiz from '../../_components/Quiz';
+import Link from 'next/link';
+import { redirect } from 'next/navigation';
+import { cache } from 'react';
+import { getQuizByPackId } from '@/app/actions/quizActions';
+import Notice from '@/app/_components/Notice';
+import RefreshButton from '@/app/_components/RefreshButton';
+import { getDict } from '@/app/i18n/server';
 import StoreProvider from '@/app/utils/StoreProvider';
+import QuizPlayer from './QuizPlayer';
 
-export async function generateMetadata({ params }: QuizPageProps): Promise<Metadata> {
-  const resolvedParams = await params;
-  const result = await getQuizByPackId(resolvedParams.pack_id);
-  const quizName = result.data?.[0]?.quiz_name || 'Quiz';
-  return {
-    title: `Quiz: ${quizName}`,
-    description: `Take the quiz: ${quizName}`,
-  };
+type Props = { params: Promise<{ pack_id: string }> };
+
+const getQuiz = cache(getQuizByPackId);
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const quiz = await getQuiz((await params).pack_id);
+  return { title: quiz.ok ? quiz.name : (await getDict()).learn.quiz, robots: { index: false } };
 }
 
-interface QuizPageProps {
-  params: Promise<{
-    pack_id: string;
-  }>;
-}
+export default async function QuizPage({ params }: Props) {
+  const { pack_id } = await params;
+  const quiz = await getQuiz(pack_id);
 
-export default async function QuizPage({ params }: QuizPageProps) {
-  const resolvedParams = await params;
-  const { pack_id } = resolvedParams;
-  const result = await getQuizByPackId(pack_id);
-
-  if (!result.success || !result.data) {
+  if (!quiz.ok) {
+    if (quiz.error === 'auth') redirect(`/login?next=/quiz/${encodeURIComponent(pack_id)}`);
+    const t = await getDict();
+    const gone = quiz.error === 'missing' || quiz.error === 'input';
     return (
-      <div className="max-w-3xl mx-auto my-10 px-4 text-white text-center">
-        <h1 className="text-3xl font-bold text-red-500 mb-4">Error</h1>
-        <p className="text-lg mb-6">{result.message}</p>
-      </div>
+      <main className="grid min-h-dvh place-items-center p-4">
+        <Notice
+          title={gone ? t.quiz.missing : t.quiz.failed}
+          text={gone ? t.quiz.missingText : t.cards.failedText}>
+          {!gone && <RefreshButton />}
+          <Link href="/my-quizzes" className="btn btn-low btn-raised">
+            {t.quiz.exit}
+          </Link>
+        </Notice>
+      </main>
     );
   }
 
-  const quizName = result.data?.[0]?.quiz_name;
-
   return (
-    <div className="max-w-3xl mx-auto my-10 px-4 text-white">
-      <header className="mb-8">
-        <h1 className="text-4xl font-bold text-center">{quizName}</h1>
-      </header>
-      <StoreProvider>
-        <Quiz questions={result.data} />
-      </StoreProvider>
-    </div>
+    <StoreProvider>
+      <QuizPlayer name={quiz.name} questions={quiz.questions} />
+    </StoreProvider>
   );
 }

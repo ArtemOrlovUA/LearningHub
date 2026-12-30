@@ -1,0 +1,162 @@
+.top {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 72px;
+  min-height: 560px;
+}
+
+.stage {
+  display: grid;
+  place-items: center;
+  height: 560px;
+  padding-top: 50px;
+  perspective: 1500px;
+}
+
+.pair {
+  position: relative;
+  width: 500px;
+  height: 316px;
+  transform: rotateX(calc(10deg - var(--my, 0) * 16deg))
+    rotateY(calc(-14deg + var(--mx, 0) * 24deg)) rotateZ(-3deg);
+  transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.card,
+.pro {
+  position: absolute;
+  inset: 0;
+  border-radius: 20px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 30px 34px;
+  background: linear-gradient(140deg, #3b3a3a, #232324 42%, #18181a 70%, #2a2a2b);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.2),
+    inset 0 0 0 1px rgb(255 255 255 / 0.05),
+    -24px 34px 60px rgb(0 0 0 / 0.6);
+}
+
+.pro,
+.gold {
+  background: linear-gradient(140deg, #ffcb99, #ffb066 45%, #de8638);
+  color: var(--color-amber-ink);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5);
+}
+
+.pro {
+  display: flex;
+  justify-content: space-between;
+  padding: 26px 30px;
+  font-size: 22px;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  transform: translate3d(40px, -98px, -50px) rotateZ(4deg);
+  transition: transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.pro:hover,
+.pro:focus-visible {
+  transform: translate3d(52px, -132px, -50px) rotateZ(6deg);
+}
+
+.brand {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 17px;
+  font-weight: 500;
+}
+
+.brand span {
+  font-weight: 300;
+}
+
+.name {
+  font-size: 42px;
+  line-height: 1.05;
+  font-weight: 400;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+
+.email {
+  margin-top: 10px;
+  overflow-wrap: anywhere;
+}
+
+.count {
+  color: var(--color-text);
+  font-size: 104px;
+  line-height: 0.86;
+  font-weight: 300;
+  letter-spacing: -0.06em;
+}
+
+.plan {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 28px 32px;
+}
+
+@media (max-width: 1240px) {
+  .top {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+
+  .stage {
+    height: 460px;
+  }
+}
+
+@media (max-width: 620px) {
+  .stage {
+    height: 356px;
+  }
+
+  .pair {
+    width: 292px;
+    height: 190px;
+  }
+
+  .card,
+  .pro {
+    padding: 17px 19px;
+    border-radius: 16px;
+  }
+
+  .pro,
+  .brand {
+    font-size: 15px;
+  }
+
+  .pro {
+    transform: translate3d(14px, -50px, -40px) rotateZ(4deg);
+  }
+
+  .name {
+    font-size: 27px;
+  }
+
+  .email {
+    margin-top: 4px;
+    font-size: 14px;
+  }
+
+  .count {
+    font-size: 80px;
+  }
+
+  .plan {
+    flex-wrap: wrap;
+    padding: 24px;
+  }
+}
