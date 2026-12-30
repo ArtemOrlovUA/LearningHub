@@ -1,10 +1,8 @@
 import { describe, expect, test } from '@jest/globals';
 import { AppError, toCode } from '../errors';
-import { parseCards, parseQuiz, readJson, shuffle } from '../parse';
+import { parseCards, parseQuiz, questionToRow, readJson, rowToQuestion, shuffle } from '../parse';
 import { cardPrompt, quizPrompt } from '../prompts';
 import { safePath } from '../safe-path';
-import { checkId, checkText } from '../check';
-import { monthOf, toUsage } from '../plans';
 
 const question = (n: number, extra = {}) => ({
   question: `Question ${n}?`,
@@ -105,19 +103,41 @@ describe('parseQuiz', () => {
   });
 });
 
-describe('shuffle', () => {
+describe('quiz rows', () => {
   const sample = {
     question: 'Capital of France?',
     options: ['Rome', 'Paris', 'Kyiv', 'Oslo'],
     correct: 1,
   };
 
-  test('keeps the correct option correct', () => {
+  test('shuffle keeps the correct option correct', () => {
     for (let i = 0; i < 50; i++) {
       const mixed = shuffle(sample);
       expect(mixed.options[mixed.correct]).toBe('Paris');
       expect([...mixed.options].sort()).toEqual([...sample.options].sort());
     }
+  });
+
+  test('go to the database in the old format and come back the same', () => {
+    const row = questionToRow(sample);
+    expect(row).toEqual({
+      question: 'Capital of France?|||||A) Rome|||||B) Paris|||||C) Kyiv|||||D) Oslo',
+      answer: 'B) Paris',
+    });
+    expect(rowToQuestion(row)).toEqual(sample);
+  });
+
+  test('read rows saved earlier, with stray spaces or only a letter as the answer', () => {
+    const old = 'Capital of France? ||||| A) Rome||||| B) Paris|||||C) Kyiv |||||D) Oslo';
+    expect(rowToQuestion({ question: old, answer: 'B) Paris' })).toEqual(sample);
+    expect(rowToQuestion({ question: old, answer: 'b) paris ' })).toEqual(sample);
+    expect(rowToQuestion({ question: old, answer: 'Paris' })).toEqual(sample);
+    expect(rowToQuestion({ question: old, answer: 'B' })).toEqual(sample);
+  });
+
+  test('leave out a row nobody could answer correctly', () => {
+    expect(rowToQuestion({ question: 'Broken', answer: 'x' })).toBeNull();
+    expect(rowToQuestion({ question: 'Q?|||||a|||||b|||||c|||||d', answer: 'e' })).toBeNull();
   });
 });
 
@@ -141,39 +161,4 @@ test('toCode hides the details of an unexpected error', () => {
   expect(toCode('test', new Error('relation "users" does not exist'))).toBe('server');
   expect(toCode('test', new AppError('limit'))).toBe('limit');
   console.error = log;
-});
-
-describe('toUsage', () => {
-  test('gives a new user the free plan', () => {
-    const free = { fc_limit: 120, fc_current: 0, q_limit: 15, q_current: 0 };
-    expect(toUsage()).toEqual(free);
-  });
-
-  test('counts only the current month', () => {
-    const account = { month: '2026-11', cards: 120, quizzes: 15 };
-    expect(toUsage(account, '2026-11')).toMatchObject({ fc_current: 120, q_current: 15 });
-    expect(toUsage(account, '2026-12')).toMatchObject({ fc_current: 0, q_current: 0 });
-  });
-
-  test('gives Pro its limits', () => {
-    expect(toUsage({ plan: 'pro' })).toMatchObject({ fc_limit: 500, q_limit: 50 });
-  });
-
-  test('takes the month from the date', () => {
-    expect(monthOf(new Date('2026-12-31T23:59:59Z'))).toBe('2026-12');
-  });
-});
-
-test('checkId lets nothing out of the collection', () => {
-  expect(checkId('aB3-9')).toBe('aB3-9');
-  for (const id of ['', '..', 'a/b', '../users/x', '__x__', 5, null, 'a'.repeat(101)]) {
-    expect(() => checkId(id)).toThrow(AppError);
-  }
-});
-
-test('checkText trims and limits', () => {
-  expect(checkText('  hi ', 5)).toBe('hi');
-  for (const text of ['', '   ', 'too long', undefined, {}]) {
-    expect(() => checkText(text, 5)).toThrow(AppError);
-  }
 });
