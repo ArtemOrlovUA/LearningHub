@@ -1,34 +1,23 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { AppError, toCode, type Result } from '@/app/lib/errors';
-import { rowToQuestion, type Question, type QuizRow } from '@/app/lib/parse';
+import { checkId, checkText } from '@/app/lib/check';
+import { AppError, orMissing, toCode, type Result } from '@/app/lib/errors';
+import { quizzesOf } from '@/app/lib/firebase-admin';
+import type { Question } from '@/app/lib/parse';
 import { MAX_QUIZ_NAME, PAGE_SIZE } from '@/app/lib/plans';
 import { requireUser } from '@/app/lib/session';
 
 export interface QuizName {
-  quiz_name: string;
-  pack_id: string;
+  id: string;
+  name: string;
 }
 
-function checkPack(value: unknown): string {
-  if (typeof value !== 'string' || !value || value.length > 100) throw new AppError('input');
-  return value;
-}
-
-export async function renameQuiz(input: { pack_id: string; new_name: string }): Promise<Result> {
+export async function renameQuiz(id: string, name: string): Promise<Result> {
   try {
-    const { supabase, user } = await requireUser();
-    const pack_id = checkPack(input?.pack_id);
-    const name = typeof input.new_name === 'string' ? input.new_name.trim() : '';
-    if (!name || name.length > MAX_QUIZ_NAME) throw new AppError('input');
-    const { error, count } = await supabase
-      .from('quizzes')
-      .update({ quiz_name: name }, { count: 'exact' })
-      .eq('pack_id', pack_id)
-      .eq('user_id', user.id);
-    if (error) throw error;
-    if (count === 0) throw new AppError('missing');
+    const { uid } = await requireUser();
+    const ref = quizzesOf(uid).doc(checkId(id));
+    await orMissing(ref.update({ name: checkText(name, MAX_QUIZ_NAME) }));
     revalidatePath('/my-quizzes');
     return { ok: true };
   } catch (error) {
@@ -36,16 +25,10 @@ export async function renameQuiz(input: { pack_id: string; new_name: string }): 
   }
 }
 
-export async function deleteQuiz(input: { pack_id: string }): Promise<Result> {
+export async function deleteQuiz(id: string): Promise<Result> {
   try {
-    const { supabase, user } = await requireUser();
-    const { error, count } = await supabase
-      .from('quizzes')
-      .delete({ count: 'exact' })
-      .eq('pack_id', checkPack(input?.pack_id))
-      .eq('user_id', user.id);
-    if (error) throw error;
-    if (count === 0) throw new AppError('missing');
+    const { uid } = await requireUser();
+    await orMissing(quizzesOf(uid).doc(checkId(id)).delete({ exists: true }));
     revalidatePath('/my-quizzes');
     return { ok: true };
   } catch (error) {
@@ -57,44 +40,32 @@ export async function getPaginatedQuizNames(
   page: number,
 ): Promise<Result<{ quizzes: QuizName[]; total: number }>> {
   try {
-    const { supabase, user } = await requireUser();
+    const { uid } = await requireUser();
     const [list, count] = await Promise.all([
-      supabase.rpc('get_paginated_unique_quizzes', {
-        user_id_param: user.id,
-        limit_param: PAGE_SIZE,
-        offset_param: (page - 1) * PAGE_SIZE,
-      }),
-      supabase.rpc('get_unique_quiz_count', { user_id_param: user.id }),
+      quizzesOf(uid)
+        .orderBy('created_at', 'desc')
+        .offset((page - 1) * PAGE_SIZE)
+        .limit(PAGE_SIZE)
+        .select('name')
+        .get(),
+      quizzesOf(uid).count().get(),
     ]);
-    if (list.error || count.error) throw list.error ?? count.error;
-    const quizzes = ((list.data ?? []) as QuizName[]).map(({ quiz_name, pack_id }) => ({
-      quiz_name,
-      pack_id,
-    }));
-    return { ok: true, quizzes, total: Number(count.data ?? 0) };
+    const quizzes = list.docs.map((doc) => ({ id: doc.id, name: doc.get('name') as string }));
+    return { ok: true, quizzes, total: count.data().count };
   } catch (error) {
     return { ok: false, error: toCode('getPaginatedQuizNames', error) };
   }
 }
 
-export async function getQuizByPackId(
-  pack_id: string,
+export async function getQuiz(
+  id: string,
 ): Promise<Result<{ name: string; questions: Question[] }>> {
   try {
-    const { supabase, user } = await requireUser();
-    const { data, error } = await supabase
-      .from('quizzes')
-      .select('question, answer, quiz_name')
-      .eq('pack_id', checkPack(pack_id))
-      .eq('user_id', user.id)
-      .order('created_at')
-      .order('id');
-    if (error) throw error;
-    const rows = (data ?? []) as (QuizRow & { quiz_name: string })[];
-    const questions = rows.map(rowToQuestion).filter((question) => question !== null);
-    if (!questions.length) throw new AppError('missing');
-    return { ok: true, name: rows[0].quiz_name, questions };
+    const { uid } = await requireUser();
+    const data = (await quizzesOf(uid).doc(checkId(id)).get()).data();
+    if (!data) throw new AppError('missing');
+    return { ok: true, name: data.name, questions: data.questions };
   } catch (error) {
-    return { ok: false, error: toCode('getQuizByPackId', error) };
+    return { ok: false, error: toCode('getQuiz', error) };
   }
 }
