@@ -1,12 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import LangSwitch from '@/app/_components/LangSwitch';
 import { useI18n } from '@/app/i18n/provider';
 import { addScene } from '@/app/scenes/ticker';
 import css from './landing.module.css';
-import { spotlight, type FoundCard } from './spotlight';
+import { spotlight } from './spotlight';
 import { landing } from './text';
 
 export default function Hero({ signedIn }: { signedIn: boolean }) {
@@ -16,15 +16,16 @@ export default function Hero({ signedIn }: { signedIn: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const wall = useRef<HTMLCanvasElement>(null);
   const dotsCanvas = useRef<HTMLCanvasElement>(null);
+  const cards = useRef<HTMLDivElement>(null);
   const scene = useRef<ReturnType<typeof spotlight>>(null);
-  const [card, setCard] = useState<FoundCard | null>(null);
 
   useEffect(() => {
     const el = root.current!;
-    const s = spotlight(el, box.current!, wall.current!, dotsCanvas.current!, '', setCard);
+    const s = spotlight(el, box.current!, wall.current!, dotsCanvas.current!, cards.current!);
     scene.current = s;
     const size = new ResizeObserver(s.layout);
     size.observe(el);
+    size.observe(box.current!);
     const stop = addScene(el, s.frame);
     document.fonts.ready.then(s.layout);
     return () => {
@@ -34,7 +35,6 @@ export default function Hero({ signedIn }: { signedIn: boolean }) {
   }, []);
 
   useEffect(() => {
-    setCard(null);
     scene.current?.say(t.wall);
   }, [t]);
 
@@ -78,12 +78,14 @@ export default function Hero({ signedIn }: { signedIn: boolean }) {
         </div>
       </div>
 
-      {card && (
-        <div className={css.found} style={{ transform: `translate(${card.x}px, ${card.y}px)` }}>
-          <p className="text-[15px] leading-[1.4] text-[#57534a]">{t.wallCards[card.id][0]}</p>
-          <p className="mt-2.5 text-[18px] leading-[1.4] font-normal">{t.wallCards[card.id][1]}</p>
-        </div>
-      )}
+      <div ref={cards}>
+        {t.wallCards.map(([question, answer]) => (
+          <div key={question} className={css.found}>
+            <p className="text-[15px] leading-[1.4] text-[#57534a]">{question}</p>
+            <p className="mt-2.5 text-[18px] leading-[1.4] font-normal">{answer}</p>
+          </div>
+        ))}
+      </div>
     </section>
   );
 }

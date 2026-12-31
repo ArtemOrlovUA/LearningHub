@@ -23,18 +23,14 @@ interface Word {
   n: number;
 }
 
-export interface FoundCard {
-  id: number;
-  x: number;
-  y: number;
-}
-
 const RADIUS = 210;
 /** milliseconds: the light goes to a word, then stays there while the card is read */
 const TRAVEL = 1500;
 const READ = 5200;
 /** the page fades out or in */
 const FADE = 350;
+/** free space between a card and the headline with everything under it */
+const GAP = 24;
 const smooth = (k: number) => k * k * (3 - 2 * k);
 
 /**
@@ -46,15 +42,15 @@ export function spotlight(
   box: HTMLElement,
   wall: HTMLCanvasElement,
   dotsCanvas: HTMLCanvasElement,
-  text: string,
-  onFound: (card: FoundCard) => void,
+  cards: HTMLElement,
 ) {
   const c = wall.getContext('2d')!,
     base = document.createElement('canvas'),
     figure = dots(dotsCanvas, root.offsetWidth < 760 ? 2200 : 4200),
     lamp = { x: 0, y: 0 },
     from = { x: 0, y: 0 };
-  let W = 0,
+  let text = '',
+    W = 0,
     H = 0,
     face = '',
     F = { x: 0, y: 0, r: 0 },
@@ -64,6 +60,8 @@ export function spotlight(
     words: Word[] = [],
     /** the word under the light, or the one it is going to */
     goal: Word | null = null,
+    /** place of its card */
+    spot = { x: 0, y: 0 },
     /** card of that word */
     id = -1,
     shown = 0,
@@ -148,8 +146,8 @@ export function spotlight(
         ? { x: W * 0.68, y: bottom + 150, r: 200 }
         : {
             x: W * (W < 1400 ? 0.785 : 0.765),
-            y: 386,
-            r: Math.min(290, W < 1400 ? W * 0.175 : W * 0.2),
+            y: b.y + 218,
+            r: Math.min(290, b.y + 128, W < 1400 ? W * 0.175 : W * 0.2),
           };
 
     face = `300 ${small ? 16 : 19}px ${font()}`;
@@ -163,6 +161,8 @@ export function spotlight(
     goal = null;
     shade = 1;
     aim();
+    // the main text may have moved under the old card, so it goes at once
+    for (const card of cards.children) card.getAnimations().forEach((move) => move.finish());
     if (turning) turnPage();
 
     figure.resize();
@@ -174,46 +174,78 @@ export function spotlight(
     if (isStill()) frame(true);
   };
 
-  /** The card stands near its word, but not on the figure, not on the headline and inside the screen. */
+  /**
+   * A place for the card near its word: inside the screen, off the header and the main text. The less of
+   * the figure it hides, the better. Null if there is no such place.
+   */
   const place = (q: Word) => {
     const b = at(box, root),
-      cw = Math.min(336, W - 32),
-      ch = 190,
+      card = cards.children[q.id] as HTMLElement,
+      cw = card.offsetWidth,
+      ch = card.offsetHeight,
       x = Math.max(16, Math.min(W - cw - 16, q.x));
-    const [, left, top] = [
-      [x, q.y + 28],
-      [x, q.y - 28 - ch],
-      [q.x + q.w + 28, q.y - 60],
-      [q.x - cw - 16, q.y - 60],
-    ]
-      .map(([x, y]) => {
-        const nx = Math.max(x, Math.min(F.x, x + cw)),
-          ny = Math.max(y, Math.min(F.y, y + ch)),
-          onFigure = Math.max(0, F.r * 0.95 - Math.hypot(nx - F.x, ny - F.y)),
-          onText = x < b.x + b.w + 8 && y < b.y + b.h + 8,
-          outside = x < 12 || x + cw > W - 12 || y < 88 || y + ch > H - 12;
-        return [onFigure + (onText ? 1000 : 0) + (outside ? 2000 : 0), x, y];
-      })
-      .sort((a, b) => a[0] - b[0])[0];
-    return {
-      id: q.id,
-      x: Math.max(12, Math.min(W - cw - 12, left)),
-      y: Math.min(top, H - ch - 12),
-    };
+    return (
+      [
+        [x, q.y + 28],
+        [x, q.y - 28 - ch],
+        [q.x + q.w + 28, q.y - 60],
+        [q.x - cw - 16, q.y - 60],
+      ]
+        .filter(([x, y]) => {
+          const inside = x >= 16 && x + cw <= W - 16 && y >= 88 && y + ch <= H - 16,
+            onText =
+              x < b.x + b.w + GAP &&
+              x + cw > b.x - GAP &&
+              y < b.y + b.h + GAP &&
+              y + ch > b.y - GAP;
+          return inside && !onText;
+        })
+        .map(([x, y]) => {
+          const nx = Math.max(x, Math.min(F.x, x + cw)),
+            ny = Math.max(y, Math.min(F.y, y + ch)),
+            onFigure = Math.max(0, F.r * 0.95 - Math.hypot(nx - F.x, ny - F.y)),
+            unseen = Math.max(0, y + ch - innerHeight);
+          return { x, y, cost: onFigure * 4 + unseen * 4 };
+        })
+        .sort((a, b) => a.cost - b.cost)[0] ?? null
+    );
   };
 
   const middle = (q: Word) => ({ x: q.x + q.w / 2, y: q.y });
   /** Can be read: not under the figure and not cut by the edge of the screen. */
   const clear = (q: Word) => q.a > 0.7 && q.x > 4 && q.x + q.w + 10 < W && q.y < H - 24;
 
-  /** The word of card `id` that is neither too close to the light nor too far. */
+  /** The best word of card `id`: its card has a place, and the light does not go too close or too far. */
   const pick = () => {
-    const far = (q: Word) => Math.abs(Math.hypot(q.x + q.w / 2 - from.x, q.y - from.y) - 420);
-    return words.filter((q) => q.id === id && clear(q)).sort((a, b) => far(a) - far(b))[0] ?? null;
+    let best: Word | null = null,
+      least = Infinity;
+    for (const q of words) {
+      if (q.id !== id || !clear(q)) continue;
+      const free = place(q);
+      if (!free) continue;
+      const way = Math.hypot(q.x + q.w / 2 - from.x, q.y - from.y),
+        cost = free.cost + Math.abs(way - 420);
+      if (cost < least) {
+        best = q;
+        least = cost;
+        spot = free;
+      }
+    }
+    return best;
+  };
+
+  /** One card at a time. The old one fades out where it stands, the new one fades in at its own place. */
+  const open = (next: number) => {
+    [...cards.children].forEach((node, i) => {
+      const card = node as HTMLElement;
+      card.toggleAttribute('data-open', i === next);
+      if (i === next) card.style.transform = `translate(${spot.x}px, ${spot.y}px)`;
+    });
   };
 
   /** Sends the light to the next card. */
   const aim = () => {
+    open(-1);
     if (goal) {
       goal.on = false;
       Object.assign(from, middle(goal));
@@ -258,7 +290,7 @@ export function spotlight(
 
     if (goal && !goal.on && time >= TRAVEL) {
       goal.on = true;
-      onFound(place(goal));
+      open(id);
       if (shown !== id) {
         shown = id;
         show(figure, id);
