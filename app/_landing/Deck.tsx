@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { useI18n } from '@/app/i18n/provider';
-import { dots, turn, type Dots } from '@/app/scenes/dots';
+import { dots, type Dots } from '@/app/scenes/dots';
 import { show, thing } from '@/app/scenes/figures';
 import { addScene, isStill, spot } from '@/app/scenes/ticker';
 import css from './landing.module.css';
@@ -80,7 +80,7 @@ export default function Deck() {
     const el = root.current!,
       p = spot(e, el);
     lean((p.x / el.offsetWidth - 0.3) * 16, (0.62 - p.y / el.offsetHeight) * 14);
-    if (scene.current) turn(scene.current, p);
+    if (scene.current) scene.current.ptr = p;
   };
   const leave = () => {
     lean(0, 0);

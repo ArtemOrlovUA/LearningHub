@@ -1,11 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import LangSwitch from '@/app/_components/LangSwitch';
 import { useI18n } from '@/app/i18n/provider';
-import { grab, letGo, turn } from '@/app/scenes/dots';
-import { addScene, isStill, spot } from '@/app/scenes/ticker';
+import { addScene } from '@/app/scenes/ticker';
 import css from './landing.module.css';
 import { spotlight, type FoundCard } from './spotlight';
 import { landing } from './text';
@@ -39,33 +38,8 @@ export default function Hero({ signedIn }: { signedIn: boolean }) {
     scene.current?.say(t.wall);
   }, [t]);
 
-  const move = (e: PointerEvent) => {
-    const s = scene.current;
-    if (!s) return;
-    const p = spot(e, root.current!);
-    s.light(p);
-    turn(s.figure, p);
-    if (isStill()) s.frame(true);
-  };
-  const leave = () => {
-    const s = scene.current;
-    if (!s) return;
-    s.light(null);
-    s.figure.held = s.figure.ptr = null;
-  };
-
   return (
-    <section
-      ref={root}
-      className={css.hero}
-      onPointerMove={move}
-      onPointerDown={(e) => {
-        move(e);
-        if (scene.current) grab(scene.current.figure, spot(e, root.current!));
-      }}
-      onPointerUp={() => scene.current && letGo(scene.current.figure)}
-      onPointerCancel={leave}
-      onPointerLeave={leave}>
+    <section ref={root} className={css.hero}>
       <canvas ref={wall} aria-hidden="true" className="absolute inset-0 size-full" />
       <canvas ref={dotsCanvas} aria-hidden="true" className="absolute inset-0 size-full" />
 

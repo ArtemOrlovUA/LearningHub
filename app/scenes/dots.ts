@@ -35,8 +35,7 @@ export interface Dots extends Required<Pose> {
   tiltNow: number;
   rollNow: number;
   ptr: Point | null;
-  held: Point | null;
-  /** a light that follows the cursor, and its radius */
+  /** a light over the dots, and its radius */
   lamp: Point | null;
   glow: number;
   lit: number;
@@ -80,7 +79,6 @@ export function dots(cv: HTMLCanvasElement, n: number): Dots {
     flat: false,
     ptr: null as Point | null,
     lamp: null as Point | null,
-    held: null as Point | null,
     glow: 260,
     feed: null as number[] | null,
     lit: 1,
@@ -166,8 +164,8 @@ export function dots(cv: HTMLCanvasElement, n: number): Dots {
     d.last = now;
     if (d.flat) d.yaw *= 1 - e;
     else if (d.sway) {
-      if (!d.held) d.yaw += (d.sway * Math.sin(now / 2400) - d.yaw) * (jump ? 1 : 0.03 * dt);
-    } else if (!d.held && !jump) d.yaw += d.spin * dt;
+      d.yaw += (d.sway * Math.sin(now / 2400) - d.yaw) * (jump ? 1 : 0.03 * dt);
+    } else if (!jump) d.yaw += d.spin * dt;
     if (d.phase !== null) d.phaseNow += (d.phase - d.phaseNow) * (jump ? 1 : 0.035 * dt);
     const pS = Math.sin(d.phaseNow),
       pC = Math.cos(d.phaseNow);
@@ -275,23 +273,3 @@ export function dots(cv: HTMLCanvasElement, n: number): Dots {
   };
   return d;
 }
-
-/** Turning a figure by dragging it. */
-export function grab(d: Dots, p: Point) {
-  if (!d.flat && Math.hypot(p.x - d.x, p.y - d.y) < d.scale * 1.5) d.held = p;
-}
-
-export function turn(d: Dots, p: Point) {
-  if (!d.held) {
-    d.ptr = p;
-    return;
-  }
-  d.yaw += (p.x - d.held.x) * 0.008;
-  d.tilt = Math.max(-1.3, Math.min(1.3, d.tilt + (p.y - d.held.y) * 0.006));
-  d.held = p;
-  d.ptr = null;
-}
-
-export const letGo = (d: Dots) => {
-  d.held = d.ptr = null;
-};

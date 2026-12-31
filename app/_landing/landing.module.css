@@ -25,15 +25,11 @@
   position: relative;
   min-height: 900px;
   overflow: hidden;
-  cursor: crosshair;
-  touch-action: pan-y;
-  user-select: none;
 }
 
 .pitch {
   width: min(720px, 100%);
   margin-top: 88px;
-  cursor: default;
 }
 
 .pitch h1 {

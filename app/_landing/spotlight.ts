@@ -1,4 +1,4 @@
-import { dots, type Point } from '@/app/scenes/dots';
+import { dots } from '@/app/scenes/dots';
 import { show } from '@/app/scenes/figures';
 import { font } from '@/app/scenes/font';
 import { isStill } from '@/app/scenes/ticker';
@@ -19,7 +19,8 @@ interface Word {
   on: boolean;
   /** opacity: words fade around the figure */
   a: number;
-  seen: number;
+  /** number in the text, which repeats until the page is full */
+  n: number;
 }
 
 export interface FoundCard {
@@ -29,11 +30,16 @@ export interface FoundCard {
 }
 
 const RADIUS = 210;
+/** milliseconds: the light goes to a word, then stays there while the card is read */
+const TRAVEL = 1500;
+const READ = 5200;
+/** the page fades out or in */
+const FADE = 350;
 const smooth = (k: number) => k * k * (3 - 2 * k);
 
 /**
- * The first screen: a page of text in the dark and a light that moves over it. A marked word found by
- * the light turns into a flashcard, and its dots build a figure.
+ * The first screen: a page of text in the dark and a light that goes from one marked word to the next
+ * by itself. The word it reaches turns into a flashcard, and its dots build a figure.
  */
 export function spotlight(
   root: HTMLElement,
@@ -46,15 +52,27 @@ export function spotlight(
   const c = wall.getContext('2d')!,
     base = document.createElement('canvas'),
     figure = dots(dotsCanvas, root.offsetWidth < 760 ? 2200 : 4200),
-    lamp = { x: 0, y: 0, tx: 0, ty: 0, live: false };
+    lamp = { x: 0, y: 0 },
+    from = { x: 0, y: 0 };
   let W = 0,
     H = 0,
     face = '',
     F = { x: 0, y: 0, r: 0 },
+    source: string[] = [],
+    /** word of the text that the page starts with */
+    first = 0,
     words: Word[] = [],
-    next: Word | null = null,
+    /** the word under the light, or the one it is going to */
+    goal: Word | null = null,
+    /** card of that word */
+    id = -1,
     shown = 0,
-    changed = -Infinity;
+    /** milliseconds since the light left the last word */
+    time = 0,
+    /** the page fades out to come back with the next word on it */
+    turning = false,
+    shade = 1,
+    last = 0;
 
   show(figure, 0);
 
@@ -62,6 +80,56 @@ export function spotlight(
     if (q.id < 0) return to.fillText(q.s + q.tail, q.x, q.y);
     to.fillText(q.s, q.x + 4, q.y);
     to.fillText(q.tail, q.x + q.w + 9, q.y);
+  };
+
+  /** Fills the page with the text, except for the place of the headline. */
+  const write = () => {
+    const d = Math.min(2, devicePixelRatio || 1),
+      row = W < 760 ? 28 : 35,
+      b = at(box, root),
+      bottom = b.y + b.h;
+    c.font = face;
+    c.textBaseline = 'middle';
+    const space = c.measureText(' ').width,
+      right = b.x + b.w + 56;
+    words = [];
+    let i = first;
+    for (let y = 80 + row * 0.7; y < H + row; y += row) {
+      const x0 = y > b.y - 28 && y < bottom + 44 ? right : -30,
+        width = W + 30 - x0;
+      if (width < 160) continue;
+      const line: Pick<Word, 's' | 'tail' | 'w' | 'ww' | 'id' | 'n'>[] = [];
+      let w = 0;
+      for (;;) {
+        const raw = source[i % source.length],
+          m = raw.match(/^\[(.+):(\d+)\](\S*)$/),
+          s = m ? m[1] : raw,
+          tail = m ? m[3] : '',
+          ww = c.measureText(s + tail).width + (m ? 8 + (tail ? 1 : 0) : 0);
+        if (w + ww > width) break;
+        line.push({ s, tail, w: c.measureText(s).width, ww, id: m ? Number(m[2]) : -1, n: i });
+        w += ww + space;
+        i++;
+      }
+      const gap = line.length > 1 ? space + (width - (w - space)) / (line.length - 1) : space;
+      let x = x0;
+      for (const q of line) {
+        const away = Math.hypot(Math.max(x - F.x, 0, F.x - x - q.ww), y - F.y) - F.r * 0.82,
+          a = smooth(Math.max(0, Math.min(1, away / (F.r * 0.5))));
+        if (a > 0.03) words.push({ ...q, x, y, a, h: 0, on: false });
+        x += q.ww + gap;
+      }
+    }
+    const bc = base.getContext('2d')!;
+    bc.setTransform(d, 0, 0, d, 0, 0);
+    bc.clearRect(0, 0, W, H);
+    bc.font = face;
+    bc.textBaseline = 'middle';
+    bc.fillStyle = '#383633';
+    for (const q of words) {
+      bc.globalAlpha = q.a;
+      put(bc, q);
+    }
   };
 
   const layout = () => {
@@ -84,56 +152,18 @@ export function spotlight(
             r: Math.min(290, W < 1400 ? W * 0.175 : W * 0.2),
           };
 
-    const row = small ? 28 : 35;
     face = `300 ${small ? 16 : 19}px ${font()}`;
-    c.font = face;
-    c.textBaseline = 'middle';
-    const source = text.match(/\[[^\]]+\]\S*|\S+/g) ?? [''],
-      space = c.measureText(' ').width,
-      right = b.x + b.w + 56;
-    words = [];
-    let i = 0;
-    for (let y = 80 + row * 0.7; y < H + row; y += row) {
-      const x0 = y > b.y - 28 && y < bottom + 44 ? right : -30,
-        width = W + 30 - x0;
-      if (width < 160) continue;
-      const line: Pick<Word, 's' | 'tail' | 'w' | 'ww' | 'id'>[] = [];
-      let w = 0;
-      for (;;) {
-        const raw = source[i % source.length],
-          m = raw.match(/^\[(.+):(\d+)\](\S*)$/),
-          s = m ? m[1] : raw,
-          tail = m ? m[3] : '',
-          ww = c.measureText(s + tail).width + (m ? 8 + (tail ? 1 : 0) : 0);
-        if (w + ww > width) break;
-        line.push({ s, tail, w: c.measureText(s).width, ww, id: m ? Number(m[2]) : -1 });
-        w += ww + space;
-        i++;
-      }
-      const gap = line.length > 1 ? space + (width - (w - space)) / (line.length - 1) : space;
-      let x = x0;
-      for (const q of line) {
-        const away = Math.hypot(Math.max(x - F.x, 0, F.x - x - q.ww), y - F.y) - F.r * 0.82,
-          a = smooth(Math.max(0, Math.min(1, away / (F.r * 0.5))));
-        if (a > 0.03) words.push({ ...q, x, y, a, h: 0, on: false, seen: 0 });
-        x += q.ww + gap;
-      }
-    }
-    next = null;
-
-    const bc = base.getContext('2d')!;
-    bc.setTransform(d, 0, 0, d, 0, 0);
-    bc.font = face;
-    bc.textBaseline = 'middle';
-    bc.fillStyle = '#383633';
-    for (const q of words) {
-      bc.globalAlpha = q.a;
-      put(bc, q);
-    }
-    if (!lamp.live) {
-      lamp.x = lamp.tx = W * (small ? 0.5 : 0.74);
-      lamp.y = lamp.ty = small ? H - 130 : H * 0.7;
-    }
+    source = text.match(/\[[^\]]+\]\S*|\S+/g) ?? [''];
+    first = 0;
+    write();
+    from.x = W * (small ? 0.5 : 0.74);
+    from.y = small ? H - 130 : H * 0.7;
+    // the page is set anew, so the light looks for the same card again
+    if (goal || turning) id--;
+    goal = null;
+    shade = 1;
+    aim();
+    if (turning) turnPage();
 
     figure.resize();
     figure.x = F.x;
@@ -172,19 +202,69 @@ export function spotlight(
     };
   };
 
+  const middle = (q: Word) => ({ x: q.x + q.w / 2, y: q.y });
+  /** Can be read: not under the figure and not cut by the edge of the screen. */
+  const clear = (q: Word) => q.a > 0.7 && q.x > 4 && q.x + q.w + 10 < W && q.y < H - 24;
+
+  /** The word of card `id` that is neither too close to the light nor too far. */
+  const pick = () => {
+    const far = (q: Word) => Math.abs(Math.hypot(q.x + q.w / 2 - from.x, q.y - from.y) - 420);
+    return words.filter((q) => q.id === id && clear(q)).sort((a, b) => far(a) - far(b))[0] ?? null;
+  };
+
+  /** Sends the light to the next card. */
+  const aim = () => {
+    if (goal) {
+      goal.on = false;
+      Object.assign(from, middle(goal));
+    }
+    const count = source.filter((s) => s.startsWith('[')).length;
+    if (!count) return;
+    id = (id + 1) % count;
+    time = 0;
+    goal = pick();
+    turning = !goal;
+  };
+
+  /** Moves the text so that the word of card `id` gets to a place where it can be read. */
+  const turnPage = () => {
+    const word = source.findIndex((s) => s.includes(`:${id}]`)),
+      places = words.filter(clear).reverse(),
+      start = first;
+    for (let i = 0; i < places.length && !goal; i += 5) {
+      first = (start + word - (places[i].n % source.length) + source.length * 2) % source.length;
+      write();
+      goal = pick();
+    }
+    turning = false;
+    time = 0;
+  };
+
   const frame = (jump: boolean) => {
     const t = performance.now(),
+      dt = Math.min(50, t - last),
       L = lamp;
-    if (!L.live && !jump) {
-      const s = t / 1000;
-      L.tx = W * (0.5 + 0.36 * Math.sin(s * 0.4 + 0.9));
-      L.ty =
-        W < 760 ? H - 130 + 60 * Math.sin(s * 0.37) : H * (0.77 + 0.1 * Math.sin(s * 0.53 + 5.6));
-    }
-    const k = jump ? 1 : 0.12;
-    L.x += (L.tx - L.x) * k;
-    L.y += (L.ty - L.y) * k;
+    time = jump ? TRAVEL : time + dt;
+    last = t;
+    if (time > TRAVEL + READ) aim();
+    shade = Math.max(0, Math.min(1, shade + (turning ? -dt : dt) / FADE));
+    if (turning && !shade) turnPage();
+    wall.style.opacity = String(jump ? 1 : shade);
+    const to = goal ? middle(goal) : from,
+      k = smooth(Math.min(1, time / TRAVEL));
+    L.x = from.x + (to.x - from.x) * k + (jump ? 0 : 24 * Math.sin(t / 1900));
+    L.y = from.y + (to.y - from.y) * k + (jump ? 0 : 14 * Math.sin(t / 1300));
     figure.lamp = L;
+
+    if (goal && !goal.on && time >= TRAVEL) {
+      goal.on = true;
+      onFound(place(goal));
+      if (shown !== id) {
+        shown = id;
+        show(figure, id);
+        if (!jump) figure.from(goal.x, goal.y - 12, goal.w + 12, 24, 0.5);
+      }
+    }
 
     c.clearRect(0, 0, W, H);
     c.drawImage(base, 0, 0, W, H);
@@ -192,16 +272,7 @@ export function spotlight(
     for (const q of words) {
       const dx = Math.max(q.x - L.x, 0, L.x - q.x - q.ww),
         d = Math.hypot(dx, q.y - L.y);
-      if (q.id >= 0) {
-        const inside = q.x > 4 && q.x + q.w + 10 < W;
-        if (d < RADIUS * 0.5 && !q.on && q.a > 0.7 && inside) {
-          q.on = true;
-          next = q;
-        }
-        if (d < RADIUS) q.seen = t;
-        else if (q.on && t - q.seen > 5000) q.on = false;
-        q.h += ((q.on ? 1 : 0) - q.h) * (jump ? 1 : 0.14);
-      }
+      q.h += ((q.on ? 1 : 0) - q.h) * (jump ? 1 : 0.14);
       if (d < RADIUS) {
         c.globalAlpha = Math.min(1, smooth(1 - d / RADIUS) * 1.25) * q.a;
         c.fillStyle = '#F6EBDC';
@@ -224,35 +295,15 @@ export function spotlight(
       }
     }
 
-    // at most one change a second, so that there is time to read
-    if (next && t - changed > 1100) {
-      const q = next;
-      next = null;
-      changed = t;
-      onFound(place(q));
-      if (shown !== q.id) {
-        shown = q.id;
-        show(figure, q.id);
-        if (!jump) figure.from(q.x, q.y - 12, q.w + 12, 24, 0.5);
-      }
-    }
     figure.frame(jump);
   };
 
   return {
-    figure,
     layout,
     frame,
     say(value: string) {
       text = value;
       layout();
-    },
-    light(p: Point | null) {
-      lamp.live = !!p;
-      if (p) {
-        lamp.tx = p.x;
-        lamp.ty = p.y;
-      }
     },
   };
 }
